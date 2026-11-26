@@ -6,6 +6,7 @@
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QFontMetrics>
 #include <QHBoxLayout>
@@ -137,7 +138,22 @@ void VideoPlayerWidget::build_channel_list() {
     play_btn_->setCursor(Qt::PointingHandCursor);
     connect(play_btn_, &QPushButton::clicked, this, &VideoPlayerWidget::play_custom_url);
     irl->addWidget(play_btn_);
+    #ifdef HAS_QT_MULTIMEDIA
+    auto* open_file_btn = new QPushButton(tr("open local files"),input_row);
+    irl->addWidget(open_file_btn);
 
+    connect(open_file_btn, &QPushButton::clicked, this, [this]() {
+        const QString path = QFileDialog::getOpenFileName(this, tr("select files"), QString(),
+                                                          tr("files(*.mp4 *.mkv *.mov *.avi *.webm);;all files(*)"));
+
+        if (path.isEmpty())
+            return;
+        const QUrl source = QUrl::fromLocalFile(path);
+        // 复用已有的播放逻辑，直接调用 play_url() 方法来播放本地文件
+        play_url(source.toString(QUrl::FullyEncoded), QFileInfo(path).fileName());
+    });
+
+    #endif
     vl->addWidget(input_row);
 
     helper_label_ = new QLabel(tr("YouTube streams resolved via yt-dlp and played inline."));
@@ -263,7 +279,7 @@ void VideoPlayerWidget::play_url(const QString& url, const QString& title) {
     set_title(tr("LIVE TV — %1").arg(title.toUpper()));
 
 #ifdef HAS_QT_MULTIMEDIA
-    if (is_youtube_url(url)) {
+    if (is_youtube_url(url)&& !QUrl(url).isLocalFile()) {
         resolve_youtube_and_play(url, title);
     } else {
         play_direct(url);
